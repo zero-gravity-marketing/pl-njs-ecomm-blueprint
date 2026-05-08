@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getPayloadClient } from "../lib/payload.ts";
 import { siteConfig } from "../lib/site.ts";
+import { CartButton } from "./CartButton.tsx";
 import type { Media } from "../payload-types.ts";
 
 export async function Header() {
@@ -38,6 +39,8 @@ export async function Header() {
             ))}
           </ul>
         </nav>
+        {/* Blueprint: CartButton renders a live cart count badge */}
+        <CartButton />
       </div>
     </header>
   );
