@@ -1,95 +1,218 @@
-# Next.js + Payload CMS Starter
+# Payload + Next.js Starter
 
 A clonable baseline for projects using:
 
 - **Next.js 16** (App Router, Turbopack)
 - **React 19**
-- **Payload CMS v3** with the Lexical editor and SEO plugin
-- **SQLite** via `@payloadcms/db-sqlite`
+- **Payload CMS v3** with Lexical editor, drafts/versions, live preview, SEO, and Form Builder
+- **SQLite** via `@payloadcms/db-sqlite` (swap-friendly for Postgres)
 - **Tailwind CSS v4**
 - **TypeScript**, with `.ts` import extensions
 
 ## Prerequisites
 
-- **Node.js v22** — pinned in `.mise.toml`. Node v24+ fails on Payload's CLI due to `ERR_REQUIRE_ASYNC_MODULE`.
+- **Node.js v22.** Pinned in `.mise.toml` and enforced in `package.json` `engines` (`>=22 <24`).
+  Node 24+ fails on Payload's CLI with `ERR_REQUIRE_ASYNC_MODULE`.
 - [`mise`](https://mise.jdx.dev/) (recommended) or any tool that respects `.mise.toml` / `.nvmrc`.
 
 ```bash
 eval "$(mise activate bash)"   # or zsh, fish, etc.
-mise install                    # picks up .mise.toml
+mise install
 ```
 
-## Setup
+## First-time setup
 
 ```bash
 cp .env.example .env
-# edit .env — at minimum, set PAYLOAD_SECRET to a random string
+# edit .env — at minimum, change PAYLOAD_SECRET and PAYLOAD_DRAFT_SECRET
 npm install
+npm run seed         # creates schema + admin user + sample homepage + /about page
 npm run dev
 ```
 
-Then open:
+### Default seed credentials
+
+After `npm run seed`, log in at <http://localhost:3000/admin> with:
+
+|              |                     |
+| ------------ | ------------------- |
+| **Email**    | `admin@example.com` |
+| **Password** | `password`          |
+
+To use different credentials, set them before seeding:
+
+```bash
+PAYLOAD_SEED_EMAIL=you@example.com PAYLOAD_SEED_PASSWORD='your-pw' npm run seed
+```
+
+To wipe the DB and start over:
+
+```bash
+rm payload.db && npm run seed
+```
 
 - Frontend: <http://localhost:3000>
-- Admin: <http://localhost:3000/admin> (you'll be prompted to create the first user)
+- Admin UI: <http://localhost:3000/admin>
+
+## Cloning this as a starter
+
+After cloning, search-and-replace the placeholder app name in three places:
+
+1. `lib/site.ts` — `name`, `description`, `url`
+2. `package.json` — `name`
+3. `README.md`
+
+Then `rm payload.db && npm run seed` to start with a fresh database.
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start Next.js dev server (Turbopack) |
-| `npm run build` | Production build |
-| `npm start` | Run the production build |
-| `npm run lint` | ESLint |
-| `npm run generate:types` | Regenerate `payload-types.ts` from `payload.config.ts`. Uses `--disable-transpile` to avoid Node 22+ ESM issues. |
+| Command                  | What it does                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------- |
+| `npm run dev`            | Next.js dev server (Turbopack)                                                      |
+| `npm run build`          | Production build (DB schema must exist — run `npm run seed` first on a fresh clone) |
+| `npm start`              | Run the production build                                                            |
+| `npm run lint`           | ESLint                                                                              |
+| `npm run format`         | Prettier write                                                                      |
+| `npm run format:check`   | Prettier check                                                                      |
+| `npm run generate:types` | Regenerate `payload-types.ts` (uses `--disable-transpile`)                          |
+| `npm run seed`           | Provision DB schema + admin user + sample content                                   |
+| `npm run db:reset`       | Wipe `payload.db` and reseed (use after schema changes)                             |
 
 ## Environment variables
 
-See `.env.example`:
-
-- `DATABASE_URL` — SQLite connection string. Defaults to `file:./payload.db`.
-- `PAYLOAD_SECRET` — required in production. Used to sign auth tokens.
-- `NEXT_PUBLIC_SERVER_URL` — public URL of the app. Used by Payload for absolute links.
+| Variable                                       | Purpose                                              |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| `DATABASE_URL`                                 | SQLite (or Postgres) connection string               |
+| `PAYLOAD_SECRET`                               | Signs auth tokens                                    |
+| `PAYLOAD_DRAFT_SECRET`                         | Token for the `/api/draft` preview entry route       |
+| `NEXT_PUBLIC_SERVER_URL`                       | Public URL — used by metadata, sitemap, live preview |
+| `PAYLOAD_SEED_EMAIL` / `PAYLOAD_SEED_PASSWORD` | Seed-script admin credentials (optional)             |
 
 ## Project layout
 
 ```
 app/
-  layout.tsx              ← pass-through only (no <html>)
+  layout.tsx                  ← pass-through only (no <html>)
+  robots.ts                   ← /robots.txt
+  sitemap.ts                  ← /sitemap.xml (pages + posts)
+  feed.xml/route.ts           ← /feed.xml RSS feed for posts
+  opengraph-image.tsx         ← generated default OG image
   (frontend)/
-    layout.tsx            ← your <html>, fonts, metadata
-    page.tsx              ← landing page
+    layout.tsx                ← <html>, fonts, metadata, viewport, Header/Footer
+    page.tsx                  ← homepage (Homepage global)
+    [slug]/page.tsx           ← Pages collection, draft mode + OG metadata
+    posts/page.tsx            ← Posts list with pagination
+    posts/[slug]/page.tsx     ← Post detail, draft mode + OG metadata
+    forms/[id]/page.tsx       ← standalone form renderer
+    error.tsx, loading.tsx, not-found.tsx
+    api/draft/route.ts        ← enables Next.js draft mode (pages + posts)
+    api/draft/disable/route.ts
   (payload)/
-    layout.tsx            ← Payload's RootLayout (its own <html>)
+    layout.tsx                ← Payload's RootLayout
     admin/[[...segments]]/page.tsx
     api/[...slug]/route.ts
-    admin/importMap.js    ← auto-generated by Payload
+    admin/importMap.js        ← auto-generated by Payload
 collections/
-  Users.ts                ← auth collection
-  Media.ts                ← uploads (with image sizes)
-  Pages.ts                ← example content collection
-payload.config.ts         ← Payload config (collections, db, plugins)
-payload-types.ts          ← generated; do not edit
+  Users.ts                    ← auth + role (admin/editor) + isAdminOrSelf access
+  Media.ts                    ← uploads with image sizes
+  Categories.ts               ← simple taxonomy for Posts
+  Pages.ts                    ← drafts, autosave, livePreview, blocks layout
+  Posts.ts                    ← drafts, autosave, livePreview, fixed-template blog
+globals/
+  Homepage.ts, Header.ts, Footer.ts (with revalidation hooks)
+blocks/
+  Hero.ts, Content.ts, MediaBlock.ts, CallToAction.ts, FormBlock.ts
+components/
+  Header.tsx, Footer.tsx, RenderBlocks.tsx, FormRenderer.tsx
+lib/
+  site.ts                     ← single source of truth for app name/url
+  payload.ts                  ← server-only payload client
+  revalidate.ts               ← afterChange hooks → next/cache
+  access/isAdmin.ts           ← role-based access helpers
+  fields/slugify.ts           ← auto-generate slug from title
+scripts/
+  seed.ts                     ← `npm run seed`
+payload.config.ts             ← Payload config (collections, db, plugins)
+payload-types.ts              ← generated; do not edit
 ```
 
 Each route group owns its own `<html>`. The root `app/layout.tsx` is a pass-through to avoid double-mounting.
 
+## Content model
+
+Two patterns ship out of the box, pick whichever fits per use case:
+
+**`Pages` — flexible block-based.** Editors compose pages from `Hero`, `Content` (richText), `MediaBlock`, `CallToAction`, and `FormBlock` blocks. Routed at `/[slug]`. Use for marketing/landing pages where each page can look different.
+
+**`Posts` — fixed template.** Title, slug, publishedAt, author, categories, featuredImage, excerpt, body (richText). Routed at `/posts` (list, paginated) and `/posts/[slug]` (detail). Use this pattern for any "set of pages with the same template" — blog, news, team members, case studies. Copy `Posts.ts` and adjust the fields for your own templated collections.
+
+`Categories` is a tiny taxonomy collection used by Posts; copy it as a model for tags, types, etc.
+
+Slugs auto-generate from `title` if left blank (`lib/fields/slugify.ts`).
+
+## Drafts & live preview
+
+`Pages` and `Posts` both have `versions: { drafts: { autosave, schedulePublish } }`.
+
+- Public reads filter to `_status: published`.
+- Authenticated users see all statuses.
+- The admin "Preview" button hits `/api/draft?slug=...&collection=...&secret=$PAYLOAD_DRAFT_SECRET`, which enables Next.js draft mode and redirects to the live URL.
+- Both `[slug]/page.tsx` routes read `draftMode()` and pass `draft: true` to the find query.
+- Live preview iframe URL is wired in `payload.config.ts` (`admin.livePreview`) and on each collection (`admin.livePreview`).
+- `/api/draft/disable` exits draft mode.
+
+## Roles & access
+
+- `Users` has a `role` field (`admin` | `editor`). Default: `editor`.
+- Admins can create/delete users. Users can update themselves. The `role` field is admin-only.
+- `Pages` and globals require `admin` for writes; reads are public (Pages filtered to published).
+
+## Revalidation
+
+After-change hooks on `Pages`, `Posts`, `Homepage`, `Header`, `Footer` call `revalidatePath` from `next/cache`. Posts hooks also revalidate `/posts`, `/feed.xml`, and `/sitemap.xml`. The import is wrapped in `try/catch` so CLI scripts (seed) can run without a Next runtime.
+
+## SEO & social
+
+- `seoPlugin` adds a `meta` tab to Pages, Posts, and the Homepage global (title/description/image).
+- `generateMetadata` in each route pipes `meta.image` (and Posts' `featuredImage` as a fallback) into `openGraph.images`.
+- `app/opengraph-image.tsx` generates a branded fallback OG image (1200×630 PNG) for any route that doesn't set its own.
+- `app/feed.xml/route.ts` serves an RSS feed of published posts.
+- `app/(frontend)/layout.tsx` advertises the RSS feed via `<link rel="alternate" type="application/rss+xml">`.
+- `sitemap.ts` includes published pages and posts.
+
+## Postgres swap
+
+Comment in `payload.config.ts`:
+
+```ts
+import { postgresAdapter } from "@payloadcms/db-postgres";
+db: postgresAdapter({ pool: { connectionString: process.env.DATABASE_URL } });
+```
+
+Then `npm i @payloadcms/db-postgres` and update `DATABASE_URL`.
+
 ## Conventions and gotchas
 
-These are baked into `AGENTS.md` for AI tooling. Read that file for details — quick summary:
+These are also baked into `AGENTS.md` for AI tooling:
 
-1. **Use `.ts` extensions in imports.** Turbopack does not resolve `.js` → `.ts` for source files, and `payload generate:types --disable-transpile` needs the explicit extension. The one exception is `./admin/importMap.js`, which really is a `.js` file.
-2. **REST route handlers must call the factory.** `export const GET = REST_GET(config)`, not `export const GET = REST_GET`.
+1. **Use `.ts` extensions in imports.** Turbopack does not resolve `.js` → `.ts`, and `payload generate:types --disable-transpile` needs the explicit extension. The one exception is `app/(payload)/layout.tsx`'s `./admin/importMap.js` — that file really is `.js`.
+2. **REST route handlers must call the factory.** `export const GET = REST_GET(config)`, not `REST_GET`.
 3. **`payload generate:types` always uses `--disable-transpile`** (already wired into the npm script).
-4. **`loadEnv.js` patch on Node 24+** — Payload's bundled `node_modules/payload/dist/bin/loadEnv.js` fails on Node 24+. Stay on Node 22 and you won't hit this.
+4. **`next/cache` is dynamically imported** in `lib/revalidate.ts`. Don't refactor it back to a static import — `payload generate:types --disable-transpile` will fail to resolve the bare specifier under raw Node ESM.
+5. **Build needs a seeded DB.** SQLite schema is created lazily on first DB use. On a fresh clone, run `npm run seed` (or boot `npm run dev` once) before `npm run build`.
+6. **Stay on Node 22.** Node 24+ requires patching `node_modules/payload/dist/bin/loadEnv.js`; Node 22 doesn't.
 
-## Adding collections
+## Adding a collection
 
-1. Create `collections/MyCollection.ts` exporting a `CollectionConfig`.
+1. Create `collections/MyCollection.ts` exporting a `CollectionConfig`. Use `Posts.ts` as a template for fixed-schema templated collections, or `Pages.ts` for block-based flexible content.
 2. Import it in `payload.config.ts` (with the `.ts` extension).
-3. Add it to the `collections` array.
-4. Run `npm run generate:types`.
+3. Add to the `collections` array.
+4. `npm run generate:types`.
+5. `npm run db:reset` to apply the schema (or just boot dev — sqlite auto-pushes additive changes).
+6. Add a route under `app/(frontend)/...` that queries it.
 
 ## Deployment
 
-Standard Next.js deploy targets work. For Vercel, the SQLite file won't persist across deployments — swap the DB adapter (e.g. `@payloadcms/db-postgres`) and use a managed Postgres provider before going to production.
+- SQLite won't persist on serverless platforms — swap to Postgres (see above).
+- Set `PAYLOAD_SECRET`, `PAYLOAD_DRAFT_SECRET`, `NEXT_PUBLIC_SERVER_URL`, `DATABASE_URL` in your host's env.
+- Run `npm run seed` against the production DB once to provision the first admin (or create one through the admin UI bootstrap flow).

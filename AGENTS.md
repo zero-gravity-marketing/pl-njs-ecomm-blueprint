@@ -1,10 +1,13 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+
 <!-- END:nextjs-agent-rules -->
 
 <!-- BEGIN:payload-integration-rules -->
+
 # Payload CMS v3 + Next.js 16 Integration Rules
 
 This project uses Payload CMS v3.84.1 with Next.js 16.2.6 (Turbopack), SQLite, and Lexical editor.
@@ -17,6 +20,7 @@ Use **Node.js v22** (matches the project's `.mise.toml`). Node v24+ and v25+ bot
 (triggered by plugins like `@payloadcms/plugin-import-export`, and also by tsx's CJS interop on v24+).
 
 This project uses `mise`:
+
 ```
 eval "$(mise activate bash)"  # then run commands
 ```
@@ -60,8 +64,34 @@ npx payload generate:types --disable-transpile
 
 This loads the config via Node's native ESM loader, which handles `.ts` extensions and top-level await correctly.
 
-If you see a `MODULE_TYPELESS_PACKAGE_JSON` warning about `"type": "module"`, you can optionally add
-`"type": "module"` to `package.json` to suppress it — but it's purely cosmetic.
+`"type": "module"` is set in `package.json` to suppress the `MODULE_TYPELESS_PACKAGE_JSON` warning.
+
+## `next/cache` Imports — Must Be Dynamic
+
+`payload generate:types --disable-transpile` loads `payload.config.ts` via raw Node ESM. The `next` package
+has no `exports` map, so a static `import { revalidatePath } from "next/cache"` fails with `ERR_MODULE_NOT_FOUND`.
+
+`lib/revalidate.ts` works around this with a try/catch dynamic import:
+
+```ts
+async function tryNextCache() {
+  try {
+    return await import("next/cache");
+  } catch {
+    return null;
+  }
+}
+```
+
+Don't refactor this back to a static import. It also lets CLI scripts (e.g. `npm run seed`) safely no-op
+revalidation when no Next runtime is present.
+
+## Build Needs a Seeded DB
+
+`npm run build` prerenders `/` and that path queries Payload globals. SQLite tables are created lazily on
+first DB use, so a fresh clone with no `payload.db` will fail the build.
+
+Run `npm run seed` (or boot `npm run dev` once and let it create the schema) before building.
 
 ## `loadEnv.js` Node v24+ Patch Required
 
@@ -93,4 +123,5 @@ app/
 ```
 
 Never render `<html>` or `<body>` in the root `app/layout.tsx` — it causes "mounting a new html component" errors.
+
 <!-- END:payload-integration-rules -->
