@@ -46,7 +46,7 @@ export default buildConfig({
   editor: lexicalEditor(),
   plugins: [
     seoPlugin({
-      collections: ["pages", "blogs"],
+      collections: ["pages", "blogs", "products"],
       globals: ["homepage"],
       uploadsCollection: "media",
       tabbedUI: true,
@@ -58,6 +58,45 @@ export default buildConfig({
     ecommercePlugin({
       products: {
         variants: true,
+        // Add content fields (title, slug, description, images) to the commerce Product
+        productsCollectionOverride: async ({ defaultCollection }) => ({
+          ...defaultCollection,
+          admin: {
+            ...defaultCollection.admin,
+            useAsTitle: "title",
+            defaultColumns: ["title", "slug", "priceInUSD", "_status"],
+            livePreview: {
+              url: ({ data }: { data: { slug?: string } }) =>
+                `${process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:3000"}/shop/${data?.slug ?? ""}`,
+            },
+          },
+          fields: [
+            { name: "title", type: "text" as const, required: true },
+            {
+              name: "slug",
+              type: "text" as const,
+              required: true,
+              unique: true,
+              index: true,
+              admin: { position: "sidebar" as const },
+            },
+            {
+              name: "excerpt",
+              type: "textarea" as const,
+              maxLength: 280,
+            },
+            { name: "description", type: "richText" as const },
+            { name: "featuredImage", type: "upload" as const, relationTo: "media" as const },
+            {
+              name: "images",
+              type: "array" as const,
+              fields: [
+                { name: "image", type: "upload" as const, relationTo: "media" as const, required: true },
+              ],
+            },
+            ...defaultCollection.fields,
+          ],
+        }),
       },
       carts: {
         allowGuestCarts: true,

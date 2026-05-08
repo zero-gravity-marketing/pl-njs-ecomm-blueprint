@@ -175,6 +175,78 @@ async function seed() {
     payload.logger.info("Skipping sample post (already exists)");
   }
 
+  // ── Sample ecommerce product ─────────────────────────────────────────────────
+
+  const { totalDocs: productCount } = await payload.count({
+    collection: "products",
+    where: { slug: { equals: "sample-product" } },
+  });
+
+  if (productCount > 0) {
+    payload.logger.info("Skipping sample product (already exists)");
+  } else {
+    try {
+      // 1. Variant type: "Size"
+      const sizeType = await payload.create({
+        collection: "variantTypes",
+        data: { label: "Size", name: "size" },
+      });
+      payload.logger.info(`Created variant type: Size (id=${sizeType.id})`);
+
+      // 2. Variant options: S, M, L
+      const optionS = await payload.create({
+        collection: "variantOptions",
+        data: { variantType: sizeType.id, label: "S", value: "s" },
+      });
+      const optionM = await payload.create({
+        collection: "variantOptions",
+        data: { variantType: sizeType.id, label: "M", value: "m" },
+      });
+      const optionL = await payload.create({
+        collection: "variantOptions",
+        data: { variantType: sizeType.id, label: "L", value: "l" },
+      });
+      payload.logger.info("Created variant options: S, M, L");
+
+      // 3. Product
+      // Blueprint: priceInUSD is stored in cents (2999 = $29.99)
+      const product = await payload.create({
+        collection: "products",
+        data: {
+          title: "Sample Product",
+          slug: "sample-product",
+          excerpt: "A great sample product.",
+          priceInUSD: 2999,
+          enableVariants: true,
+          variantTypes: [sizeType.id],
+          _status: "published",
+        },
+      });
+      payload.logger.info(`Created product: Sample Product (id=${product.id})`);
+
+      // 4. Variants for S, M, L
+      for (const [label, option] of [
+        ["S", optionS],
+        ["M", optionM],
+        ["L", optionL],
+      ] as const) {
+        await payload.create({
+          collection: "variants",
+          data: {
+            title: `Sample Product — ${label}`,
+            product: product.id,
+            options: [option.id],
+            priceInUSD: 2999,
+            _status: "published",
+          },
+        });
+      }
+      payload.logger.info("Created variants: S, M, L");
+    } catch (err) {
+      payload.logger.error(`Failed to seed sample product: ${err}`);
+    }
+  }
+
   process.exit(0);
 }
 
