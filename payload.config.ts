@@ -15,7 +15,7 @@ import { Header } from "./globals/Header.ts";
 import { Footer } from "./globals/Footer.ts";
 import { Homepage } from "./globals/Homepage.ts";
 import { siteConfig, adminTitleSuffix } from "./lib/site.ts";
-import { isAdmin } from "./lib/access/isAdmin.ts";
+import { isAdmin, isAdminField } from "./lib/access/isAdmin.ts";
 
 export default buildConfig({
   sharp,
@@ -107,7 +107,18 @@ export default buildConfig({
         slug: "users",
       },
       access: {
-        admin: isAdmin,
+        isAdmin,
+        adminOrPublishedStatus: ({ req: { user } }) => {
+          if (user?.role === "admin") return true;
+          return { _status: { equals: "published" } };
+        },
+        isDocumentOwner: ({ req: { user } }) => {
+          if (!user) return false;
+          if (user.role === "admin") return true;
+          return { customer: { equals: user.id } };
+        },
+        adminOnlyFieldAccess: isAdminField,
+        customerOnlyFieldAccess: isAdminField,
       },
       payments: {
         paymentMethods: [
