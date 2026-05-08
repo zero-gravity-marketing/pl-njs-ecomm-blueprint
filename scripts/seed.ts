@@ -1,8 +1,8 @@
 import { getPayload } from "payload";
 import config from "../payload.config.ts";
-import type { Post } from "../payload-types.ts";
+import type { Blog } from "../payload-types.ts";
 
-type LexicalDoc = NonNullable<Post["body"]>;
+type LexicalDoc = NonNullable<Blog["body"]>;
 
 const SEED_EMAIL = process.env.PAYLOAD_SEED_EMAIL ?? "admin@example.com";
 const SEED_PASSWORD = process.env.PAYLOAD_SEED_PASSWORD ?? "password";
